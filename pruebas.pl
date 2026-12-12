@@ -1,5 +1,6 @@
 :- encoding(utf8).
 :- use_module(library(plunit)).
+:- use_module(library(filesex)).
 :- ['mundo_chiquito.pl'].
 
 % Mazo mínimo del ejemplo: tres mostros en la mano y en el mazo.
@@ -71,5 +72,52 @@ test(cartas_y_leer_consulta_coinciden,
     Consulta1 == cartas(nivel = 1 o (nivel = 2 y atributo = luz)),
     leer_consulta("CUÁNTAS cartas con atributo luz o atributo agua", Consulta2),
     Consulta2 == cuantas(atributo = luz o atributo = agua).
+
+test(puentes_ordena_y_elimina_repetidos,
+     [setup(mazo_minimo)]) :-
+    puentes(dos, dos, Puentes),
+    Puentes == [tres, uno],
+    puentes(uno, dos, SinPuente),
+    SinPuente == [].
+
+test(cadena_minima_es_la_mas_corta_y_falla_sin_camino,
+     [setup(catalogo_compatibles)]) :-
+    cadena_minima(a, c, Cadena),
+    Cadena == [a, b, c],
+    cadena_minima(b, b, [b]),
+    \+ cadena_minima(a, d, _).
+
+test(cargar_mazo_borra_la_base_anterior, []) :-
+    cargar_mazo('mazos/mitakihara.pl'),
+    once(mostro(sayaka, _, _, _)),
+    once(en_mazo(kyoko, 3)),
+    cargar_mazo('mazos/invalido_validacion.pl'),
+    \+ mostro(sayaka, _, _, _),
+    \+ en_mazo(kyoko, _),
+    mostro(homura, 7, tiempo, 2400).
+
+test(guardar_mazo_conserva_los_hechos, []) :-
+    cargar_mazo('mazos/mitakihara.pl'),
+    findall(Hecho, (hecho_permitido(Hecho), call(Hecho)), Original0),
+    msort(Original0, Original),
+    tmp_file(mc_roundtrip, Archivo),
+    setup_call_cleanup(
+        true,
+        ( guardar_mazo(Archivo),
+          limpiar_mazo,
+          cargar_mazo(Archivo),
+          findall(Hecho2, (hecho_permitido(Hecho2), call(Hecho2)), Recargado0),
+          msort(Recargado0, Recargado),
+          Recargado == Original,
+          memberchk(en_mazo('semilla_de_aflicción', 2), Recargado0)
+        ),
+        catch(delete_file(Archivo), _, true)
+    ).
+
+test(mazo_valido_distingue_un_mazo_valido_de_uno_invalido, []) :-
+    cargar_mazo('mazos/mitakihara.pl'),
+    mazo_valido,
+    cargar_mazo('mazos/invalido_validacion.pl'),
+    \+ mazo_valido.
 
 :- end_tests(mundo_chiquito).
